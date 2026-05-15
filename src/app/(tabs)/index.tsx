@@ -1,8 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity, Image, Animated, useWindowDimensions, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Dimensions,
+  TouchableOpacity,
+  Image,
+  Animated,
+  useWindowDimensions,
+  RefreshControl,
+  FlatList,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Defs, Pattern, Rect } from 'react-native-svg';
@@ -16,17 +27,23 @@ import { VenueCard } from '../../components/VenueCard';
 import { EventCard } from '../../components/EventCard';
 import { CityCard } from '../../components/CityCard';
 import { OrganizerCard } from '../../components/OrganizerCard';
-import { getFeaturedEvents, getFeaturedOrganizers, getTopPickVenues, getVenueCities } from '../../services/customerApi';
+import { AuthButton } from '../../components/auth/AuthButton';
+import { HomeSkeleton, SkeletonBlock } from '../../components/SkeletonLoader';
+import { eventService } from '../../services/eventService';
+import { organizerService } from '../../services/organizerService';
+import { venueService } from '../../services/venueService';
 import type { CustomerCity, CustomerEvent, CustomerOrganizer, CustomerVenue } from '../../types/customer';
+import { useWishlist } from '../../contexts/WishlistContext';
+import { useNotificationContext } from '../../contexts/NotificationContext';
+import { useToast } from '../../contexts/ToastContext';
 
-const { width, height } = Dimensions.get('window');
-const HERO_HEIGHT = height * 0.52;
+const { height } = Dimensions.get('window');
 
 const SLIDE_IMAGES = [
-  'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800&q=80', // Wedding
-  'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80', // Ballroom
-  'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80', // Concert
-  'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=800&q=80', // Corporate
+  'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800&q=80',
+  'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?w=800&q=80',
+  'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800&q=80',
+  'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?w=800&q=80',
 ];
 
 const HeroSlideshow = () => {
@@ -48,21 +65,20 @@ const HeroSlideshow = () => {
       friction: 8,
       tension: 40,
     }).start();
-  }, [index, width]);
+  }, [index, scrollX, width]);
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Animated.View 
+      <Animated.View
         style={[
-          styles.slidesContainer, 
-          { 
+          styles.slidesContainer,
+          {
             width: width * SLIDE_IMAGES.length,
-            transform: [{ translateX: scrollX }] 
-          }
-        ]}
-      >
-        {SLIDE_IMAGES.map((img, i) => (
-          <Image key={i} source={{ uri: img }} style={[styles.heroImage, { width }]} />
+            transform: [{ translateX: scrollX }],
+          },
+        ]}>
+        {SLIDE_IMAGES.map((img, imageIndex) => (
+          <Image key={imageIndex} source={{ uri: img }} style={[styles.heroImage, { width }]} />
         ))}
       </Animated.View>
     </View>
@@ -73,14 +89,7 @@ const PatternOverlay = () => (
   <View style={StyleSheet.absoluteFill} pointerEvents="none">
     <Svg width="100%" height="100%">
       <Defs>
-        <Pattern
-          id="dots"
-          x="0"
-          y="0"
-          width="40"
-          height="40"
-          patternUnits="userSpaceOnUse"
-        >
+        <Pattern id="dots" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
           <Path
             d="M 2 2 L 2 2 M 20 20 L 20 20"
             stroke="rgba(255, 122, 0, 0.15)"
@@ -96,178 +105,222 @@ const PatternOverlay = () => (
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const HERO_HEIGHT = height > 800 ? height * 0.52 : 400;
-  const [venues, setVenues] = useState<CustomerVenue[]>([]);
-  const [events, setEvents] = useState<CustomerEvent[]>([]);
+  const { width } = useWindowDimensions();
+  const heroHeight = height > 800 ? height * 0.52 : 400;
+  const { isVenueWishlisted, isEventWishlisted, toggleVenue, toggleEvent } = useWishlist();
+  const { unreadCount, refreshUnreadCount } = useNotificationContext();
+  const { showToast } = useToast();
+
+  const [featuredVenues, setFeaturedVenues] = useState<CustomerVenue[]>([]);
+  const [topPickVenues, setTopPickVenues] = useState<CustomerVenue[]>([]);
+  const [featuredEvents, setFeaturedEvents] = useState<CustomerEvent[]>([]);
   const [cities, setCities] = useState<CustomerCity[]>([]);
   const [organizers, setOrganizers] = useState<CustomerOrganizer[]>([]);
+  const [activeCategory, setActiveCategory] = useState('Birthday');
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [sectionLoading, setSectionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const loadHome = useCallback(async () => {
+    try {
+      setError(null);
+      const [featuredVenueData, topPickVenueData, eventData, cityData, organizerData] = await Promise.all([
+        venueService.getFeaturedVenues(),
+        venueService.getTopPickVenues(),
+        eventService.getFeaturedEvents(),
+        venueService.getCities(),
+        organizerService.getFeaturedOrganizers(),
+      ]);
+
+      setFeaturedVenues(featuredVenueData);
+      setTopPickVenues(topPickVenueData);
+      setFeaturedEvents(eventData);
+      setCities(cityData);
+      setOrganizers(organizerData);
+      await refreshUnreadCount();
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load your home feed.');
+      setFeaturedVenues([]);
+      setTopPickVenues([]);
+      setFeaturedEvents([]);
+      setCities([]);
+      setOrganizers([]);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [refreshUnreadCount]);
+
   useEffect(() => {
-    let isMounted = true;
-
-    const loadHome = async () => {
-      try {
-        setError(null);
-        setIsLoading(true);
-        const [topVenues, featuredEvents, cityData, organizerData] = await Promise.all([
-          getTopPickVenues(),
-          getFeaturedEvents(),
-          getVenueCities(),
-          getFeaturedOrganizers(),
-        ]);
-        if (!isMounted) return;
-        setVenues(topVenues);
-        setEvents(featuredEvents);
-        setCities(cityData);
-        setOrganizers(organizerData);
-      } catch (loadError) {
-        if (isMounted) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load home data.');
-          setVenues([]);
-          setEvents([]);
-          setCities([]);
-          setOrganizers([]);
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    };
-
     void loadHome();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  }, [loadHome]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    void loadHome();
+  }, [loadHome]);
+
+  const handleCategorySelect = useCallback(async (category: string) => {
+    setActiveCategory(category);
+    setSectionLoading(true);
+
+    try {
+      const response = await venueService.getVenues({ eventType: category, limit: 10 });
+      setTopPickVenues(response.venues);
+    } catch (filterError) {
+      showToast(filterError instanceof Error ? filterError.message : 'Unable to filter venues.', 'error');
+    } finally {
+      setSectionLoading(false);
+    }
+  }, [showToast]);
+
+  const notificationLabel = useMemo(() => {
+    if (unreadCount <= 0) return null;
+    if (unreadCount > 9) return '9+';
+    return String(unreadCount);
+  }, [unreadCount]);
 
   return (
-    <ScrollView 
-      style={styles.container} 
+    <ScrollView
+      style={styles.container}
       showsVerticalScrollIndicator={false}
       stickyHeaderIndices={[1]}
-    >
-      {/* Hero Section */}
-      <View style={[styles.hero, { height: HERO_HEIGHT }]}>
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          tintColor={Colors.accent}
+          colors={[Colors.accent]}
+        />
+      }>
+      <View style={[styles.hero, { height: heroHeight }]}>
         <HeroSlideshow />
-        
         <LinearGradient
           colors={['rgba(10, 15, 30, 0.3)', 'rgba(10, 15, 30, 0.6)', Colors.bg]}
           style={StyleSheet.absoluteFill}
         />
-        
         <PatternOverlay />
-        
-        {/* Hero Header */}
+
         <View style={[styles.heroHeader, { paddingTop: insets.top + 10 }]}>
           <Logo size="sm" />
-          <TouchableOpacity style={styles.notificationBtn}>
+          <TouchableOpacity style={styles.notificationBtn} onPress={() => router.push('/notifications' as any)}>
             <Feather name="bell" size={24} color="white" />
-            <View style={styles.notifDot} />
+            {notificationLabel ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{notificationLabel}</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         </View>
 
-        {/* Hero Content */}
         <View style={styles.heroContent}>
           <Text style={[styles.headline, width > 600 && { fontSize: 64 }]}>EventMitra</Text>
-          <Text style={[styles.subHeadline, width > 600 && { fontSize: 24 }]}>“Your partner in every celebration.”</Text>
+          <Text style={[styles.subHeadline, width > 600 && { fontSize: 24 }]}>
+            Your partner in every celebration.
+          </Text>
         </View>
       </View>
 
-      {/* Floating Search Bar (Overlap) */}
       <View style={styles.searchWrapper}>
-        <SearchBar onPress={() => router.push('/search')} />
+        <SearchBar onPress={() => router.push('/search' as any)} />
       </View>
 
-      {/* Category Chips */}
       <View style={styles.categoriesSection}>
-        <CategoryChips />
+        <CategoryChips activeId={undefined} onSelect={handleCategorySelect} />
       </View>
 
-      {isLoading ? (
-        <View style={styles.loadingRow}>
-          <ActivityIndicator color={Colors.accent} />
-          <Text style={styles.loadingText}>Loading live events...</Text>
-        </View>
-      ) : error ? (
-        <View style={styles.loadingRow}>
-          <Text style={styles.loadingText}>{error}</Text>
+      {isLoading ? <HomeSkeleton /> : null}
+
+      {!isLoading && error ? (
+        <View style={styles.centerState}>
+          <Feather name="alert-circle" size={48} color={Colors.error} />
+          <Text style={styles.centerStateText}>{error}</Text>
+          <AuthButton label="Try Again" onPress={() => void loadHome()} variant="secondary" />
         </View>
       ) : null}
 
-      {/* Top Venues Section */}
-      <View style={styles.section}>
-        <SectionHeader 
-          title="Top Venues Near You" 
-          onSeeAll={() => router.push('/search')} 
-        />
-        <FlashList
-          data={venues}
-          renderItem={({ item }) => (
-            <VenueCard 
-              venue={item} 
-              onPress={() => router.push({ pathname: '/venue/[id]', params: { id: item.id } })} 
-            />
-          )}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          estimatedItemSize={260}
-          contentContainerStyle={styles.horizontalList}
-        />
-      </View>
+      {!isLoading && !error ? (
+        <>
+          <View style={styles.section}>
+            <SectionHeader title="Top Venues Near You" onSeeAll={() => router.push('/search?type=venues' as any)} />
+            {sectionLoading ? (
+              <View style={styles.horizontalList}>
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <SkeletonBlock key={index} style={styles.sectionCardSkeleton} />
+                ))}
+              </View>
+            ) : (
+              <FlatList
+                data={topPickVenues.length ? topPickVenues : featuredVenues}
+                renderItem={({ item }) => (
+                  <VenueCard
+                    venue={item}
+                    isWishlisted={isVenueWishlisted(item.id)}
+                    onToggleWishlist={() => void toggleVenue(item.id)}
+                    onPress={() => router.push({ pathname: '/venue/[id]' as any, params: { id: item.id } })}
+                  />
+                )}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyExtractor={(item) => item.id}
+                contentContainerStyle={styles.horizontalList}
+              />
+            )}
+          </View>
 
-      {/* Public Events Section */}
-      <View style={styles.section}>
-        <SectionHeader 
-          title="Live & Upcoming Events 🎟" 
-          subtitle="Concerts, shows, buffets & more — grab your tickets"
-          onSeeAll={() => {}} 
-        />
-        <FlashList
-          data={events}
-          renderItem={({ item }) => (
-            <EventCard 
-              event={item} 
-              onPress={() => router.push({ pathname: '/event/[id]', params: { id: item.id } })} 
+          <View style={styles.section}>
+            <SectionHeader
+              title="Live & Upcoming Events"
+              subtitle="Concerts, shows, buffets & more"
+              onSeeAll={() => router.push('/search?type=events' as any)}
             />
-          )}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          estimatedItemSize={300}
-          contentContainerStyle={styles.horizontalList}
-        />
-      </View>
+            <FlatList
+              data={featuredEvents}
+              renderItem={({ item }) => (
+                <EventCard
+                  event={item}
+                  isWishlisted={isEventWishlisted(item.id)}
+                  onToggleWishlist={() => void toggleEvent(item.id)}
+                  onPress={() => router.push({ pathname: '/event/[id]' as any, params: { id: item.id } })}
+                />
+              )}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.horizontalList}
+            />
+          </View>
 
-      {/* Cities Section */}
-      <View style={styles.section}>
-        <SectionHeader title="Popular Cities" />
-        <View style={styles.citiesGrid}>
-          {cities.map((city) => (
-            <View key={city.id} style={styles.cityWrapper}>
-              <CityCard city={city} />
+          <View style={styles.section}>
+            <SectionHeader title="Popular Cities" />
+            <View style={styles.citiesGrid}>
+              {cities.map((city) => (
+                <View key={city.id} style={styles.cityWrapper}>
+                  <CityCard city={city} onPress={() => router.push(`/search?city=${encodeURIComponent(city.name)}` as any)} />
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-      </View>
+          </View>
 
-      {/* Organizers Section */}
-      <View style={styles.section}>
-        <SectionHeader title="Featured Organizers" />
-        <FlashList
-          data={organizers}
-          renderItem={({ item }) => (
-            <OrganizerCard organizer={item} />
-          )}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          estimatedItemSize={120}
-          contentContainerStyle={styles.horizontalList}
-        />
-      </View>
-
-      {/* Footer Padding */}
-      <View style={{ height: 100 }} />
+          <View style={styles.section}>
+            <SectionHeader title="Featured Organizers" />
+            <FlatList
+              data={organizers}
+              renderItem={({ item }) => (
+                <OrganizerCard
+                  organizer={item}
+                  onPress={() => router.push(`/search?organizerId=${item.id}` as any)}
+                />
+              )}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.horizontalList}
+            />
+          </View>
+        </>
+      ) : null}
     </ScrollView>
   );
 }
@@ -278,98 +331,105 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg,
   },
   hero: {
-    width: '100%',
-    overflow: 'hidden',
+    justifyContent: 'space-between',
   },
   slidesContainer: {
     flexDirection: 'row',
-    width: width * SLIDE_IMAGES.length,
     height: '100%',
   },
   heroImage: {
-    width,
     height: '100%',
+    resizeMode: 'cover',
   },
   heroHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 20,
-    zIndex: 10,
   },
   notificationBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    justifyContent: 'center',
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
-  notifDot: {
+  badge: {
     position: 'absolute',
-    top: 10,
-    right: 12,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    right: -4,
+    top: -4,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: Colors.error,
-    borderWidth: 2,
-    borderColor: Colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: Colors.textPrimary,
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
   },
   heroContent: {
     paddingHorizontal: 20,
-    position: 'absolute',
-    bottom: 60,
+    paddingBottom: 92,
   },
   headline: {
-    color: 'white',
-    fontSize: 48,
+    color: Colors.textPrimary,
     fontFamily: 'Outfit_700Bold',
-    lineHeight: 52,
-    marginBottom: 4,
+    fontSize: 48,
   },
   subHeadline: {
-    color: 'rgba(255,255,255,0.9)',
+    color: Colors.textSecondary,
+    fontFamily: 'Inter_500Medium',
     fontSize: 18,
-    fontFamily: 'Inter_500Medium_Italic', // Using Italic for tagline elegance
-    fontStyle: 'italic',
+    marginTop: 8,
   },
   searchWrapper: {
-    paddingHorizontal: 20,
-    marginTop: -27,
-    zIndex: 20,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-  },
-  loadingText: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
+    marginTop: -32,
+    paddingHorizontal: 16,
+    zIndex: 10,
+    backgroundColor: Colors.bg,
+    paddingBottom: 4,
   },
   categoriesSection: {
-    backgroundColor: Colors.bg,
-    paddingTop: 12,
+    marginTop: 4,
   },
   section: {
-    marginTop: 24,
+    marginTop: 20,
   },
   horizontalList: {
-    paddingLeft: 16,
-    paddingRight: 16,
-    paddingBottom: 20, // Add bottom padding for shadow visibility
+    paddingHorizontal: 16,
+  },
+  sectionCardSkeleton: {
+    width: 260,
+    height: 180,
+    borderRadius: 24,
+    marginRight: 16,
   },
   citiesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
   cityWrapper: {
     width: '50%',
-    padding: 4,
+    padding: 6,
+  },
+  centerState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 40,
+    gap: 12,
+  },
+  centerStateText: {
+    color: Colors.textSecondary,
+    fontFamily: 'Inter_500Medium',
+    fontSize: 14,
+    textAlign: 'center',
   },
 });

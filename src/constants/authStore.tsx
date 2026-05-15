@@ -92,6 +92,7 @@ interface AuthContextType extends AuthState {
   login: (email: string, password: string, role: AuthRole) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   setUser: (user: AuthUser) => void;
+  updateUser: (user: AuthUser) => void;
   setAuthSession: (payload: AuthSessionPayload) => void;
 }
 
@@ -213,7 +214,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, setUser, setAuthSession }}>
+    <AuthContext.Provider value={{ ...state, login, logout, setUser, updateUser: setUser, setAuthSession }}>
       {children}
     </AuthContext.Provider>
   );

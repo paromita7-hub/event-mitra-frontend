@@ -1,15 +1,23 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { CustomerEvent } from '../types/customer';
 
 interface EventCardProps {
   event: CustomerEvent;
   onPress?: () => void;
+  isWishlisted?: boolean;
+  onToggleWishlist?: () => void;
 }
 
-export const EventCard: React.FC<EventCardProps> = ({ event, onPress }) => {
+export const EventCard: React.FC<EventCardProps> = ({
+  event,
+  onPress,
+  isWishlisted = false,
+  onToggleWishlist,
+}) => {
   const { width } = useWindowDimensions();
   const CARD_WIDTH = width > 600 ? 340 : width * 0.8;
 
@@ -32,6 +40,10 @@ export const EventCard: React.FC<EventCardProps> = ({ event, onPress }) => {
           <Text style={styles.dateText}>{day}</Text>
           <Text style={styles.monthText}>{month.replace(',', '')}</Text>
         </View>
+
+        <TouchableOpacity style={styles.wishlistBtn} onPress={onToggleWishlist}>
+          <Feather name="heart" size={18} color={isWishlisted ? Colors.accent : 'white'} />
+        </TouchableOpacity>
 
         <View style={styles.categoryTag}>
           <Text style={styles.categoryText}>{event.category}</Text>
@@ -127,6 +139,19 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 10,
     fontFamily: 'Inter_800ExtraBold',
+  },
+  wishlistBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
   content: {
     padding: 16,

@@ -10,9 +10,16 @@ import { CustomerVenue } from '../types/customer';
 interface VenueCardProps {
   venue: CustomerVenue;
   onPress?: () => void;
+  isWishlisted?: boolean;
+  onToggleWishlist?: () => void;
 }
 
-export const VenueCard: React.FC<VenueCardProps> = ({ venue, onPress }) => {
+export const VenueCard: React.FC<VenueCardProps> = ({
+  venue,
+  onPress,
+  isWishlisted = false,
+  onToggleWishlist,
+}) => {
   const { width } = useWindowDimensions();
   const CARD_WIDTH = width > 600 ? 300 : width * 0.72; // Responsive width
 
@@ -33,8 +40,8 @@ export const VenueCard: React.FC<VenueCardProps> = ({ venue, onPress }) => {
           <Text style={styles.cityText}>{venue.city}</Text>
         </View>
 
-        <TouchableOpacity style={styles.wishlistBtn}>
-          <Feather name="heart" size={18} color="white" />
+        <TouchableOpacity style={styles.wishlistBtn} onPress={onToggleWishlist}>
+          <Feather name="heart" size={18} color={isWishlisted ? Colors.accent : 'white'} />
         </TouchableOpacity>
 
         {venue.isTopPick && (

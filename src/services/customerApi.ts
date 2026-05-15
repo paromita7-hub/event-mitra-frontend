@@ -159,6 +159,7 @@ const mapVenue = (venue: VenueApi): CustomerVenue => ({
   capacity: venue.capacity,
   eventTypes: venue.eventTypes || [],
   tags: venue.tags?.length ? venue.tags : venue.amenities || [],
+  amenities: venue.amenities || [],
   isTopPick: venue.isTopPick,
   isFeatured: venue.isFeatured,
   description: venue.description || '',
@@ -199,9 +200,10 @@ const mapReview = (review: ReviewApi): CustomerReview => ({
 });
 
 const mapBookingStatus = (status: BookingApi['status']): CustomerBooking['status'] => {
-  if (status === 'cancelled') return 'Cancelled';
-  if (status === 'completed') return 'Past';
-  return 'Upcoming';
+  if (status === 'cancelled') return 'cancelled';
+  if (status === 'completed') return 'completed';
+  if (status === 'confirmed') return 'confirmed';
+  return 'pending_approval';
 };
 
 const mapBooking = (booking: BookingApi): CustomerBooking => ({

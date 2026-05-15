@@ -1,37 +1,44 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { View, Text, StyleSheet, TouchableOpacity, RefreshControl, FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-
 import { Colors } from '../../constants/colors';
 import { EmptyState } from '../../components/EmptyState';
 import { VenueListCard } from '../../components/VenueListCard';
 import { EventCard } from '../../components/EventCard';
-import { getWishlist } from '../../services/customerApi';
+import { AuthButton } from '../../components/auth/AuthButton';
+import { ListSkeleton } from '../../components/SkeletonLoader';
+import { wishlistService } from '../../services/wishlistService';
 import type { CustomerEvent, CustomerVenue } from '../../types/customer';
+import { useWishlist } from '../../contexts/WishlistContext';
+
+type WishlistTab = 'venues' | 'events';
 
 export default function WishlistScreen() {
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState('Venues');
+  const { isVenueWishlisted, isEventWishlisted, toggleVenue, toggleEvent, refresh: refreshWishlistIds } = useWishlist();
+  const [activeTab, setActiveTab] = useState<WishlistTab>('venues');
   const [savedVenues, setSavedVenues] = useState<CustomerVenue[]>([]);
   const [savedEvents, setSavedEvents] = useState<CustomerEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadWishlist = useCallback(async () => {
     try {
       setError(null);
-      const data = await getWishlist();
+      const data = await wishlistService.getWishlist();
       setSavedVenues(data.venues);
       setSavedEvents(data.events);
+      await refreshWishlistIds();
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Unable to load wishlist.');
     } finally {
       setIsLoading(false);
+      setRefreshing(false);
     }
-  }, []);
+  }, [refreshWishlistIds]);
 
   useFocusEffect(
     useCallback(() => {
@@ -40,88 +47,124 @@ export default function WishlistScreen() {
     }, [loadWishlist]),
   );
 
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    void loadWishlist();
+  }, [loadWishlist]);
+
+  const tabs = [
+    { key: 'venues' as const, label: `Saved Venues (${savedVenues.length})` },
+    { key: 'events' as const, label: `Saved Events (${savedEvents.length})` },
+  ];
+
+  const renderEmpty = activeTab === 'venues'
+    ? (
+      <EmptyState
+        title="No saved venues yet"
+        message="Tap the heart on any venue to save it."
+        buttonLabel="Explore Venues"
+        onPress={() => router.push('/search?type=venues' as any)}
+      />
+    )
+    : (
+      <EmptyState
+        title="No saved events yet"
+        message="Tap the heart on any event to save it."
+        buttonLabel="Explore Events"
+        onPress={() => router.push('/search?type=events' as any)}
+      />
+    );
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + 20 }]}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Wishlist</Text>
-        <TouchableOpacity style={styles.addBtn}>
-          <Feather name="plus" size={24} color={Colors.accent} />
-        </TouchableOpacity>
       </View>
 
-      {/* Tabs */}
       <View style={styles.tabs}>
-        {['Saved Venues', 'Saved Events'].map((tab) => {
-          const label = tab === 'Saved Venues' ? 'Venues' : 'Events';
-          const isActive = activeTab === label;
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.key;
           return (
-            <TouchableOpacity 
-              key={tab} 
+            <TouchableOpacity
+              key={tab.key}
               style={[styles.tab, isActive && styles.activeTab]}
-              onPress={() => setActiveTab(label)}
-            >
-              <Text style={[styles.tabText, isActive && styles.activeTabText]}>{tab}</Text>
+              onPress={() => setActiveTab(tab.key)}>
+              <Text style={[styles.tabText, isActive && styles.activeTabText]}>{tab.label}</Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      <View style={styles.content}>
-        {isLoading ? (
-          <View style={styles.stateWrapper}>
-            <ActivityIndicator color={Colors.accent} />
-            <Text style={styles.stateText}>Loading wishlist...</Text>
-          </View>
-        ) : error ? (
-          <View style={styles.stateWrapper}>
-            <Text style={styles.stateText}>{error}</Text>
-          </View>
-        ) : activeTab === 'Venues' ? (
-          savedVenues.length > 0 ? (
-            <FlatList
-              data={savedVenues}
-              renderItem={({ item }) => (
-                <VenueListCard 
-                  venue={item} 
-                  onPress={() => router.push({ pathname: '/venue/[id]', params: { id: item.id } })}
-                />
-              )}
-              contentContainerStyle={styles.list}
+      {isLoading ? <ListSkeleton count={4} /> : null}
+
+      {!isLoading && error ? (
+        <View style={styles.stateWrapper}>
+          <Text style={styles.stateText}>{error}</Text>
+          <AuthButton label="Try Again" onPress={() => void loadWishlist()} variant="secondary" />
+        </View>
+      ) : null}
+
+      {!isLoading && !error && activeTab === 'venues' && savedVenues.length > 0 ? (
+        <FlatList
+          data={savedVenues}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={Colors.accent}
+              colors={[Colors.accent]}
             />
-          ) : (
-            <EmptyState 
-              type="wishlist"
-              title="No saved venues yet"
-              message="Tap the ♡ on any venue to save it here for later planning."
-              buttonLabel="Explore Venues"
-              onPress={() => router.push('/')}
+          }
+          renderItem={({ item }) => (
+            <VenueListCard
+              venue={item}
+              isWishlisted={isVenueWishlisted(item.id)}
+              onToggleWishlist={async () => {
+                setSavedVenues((current) => current.filter((venue) => venue.id !== item.id));
+                await toggleVenue(item.id);
+              }}
+              onPress={() => router.push({ pathname: '/venue/[id]' as any, params: { id: item.id } })}
             />
-          )
-        ) : (
-          savedEvents.length > 0 ? (
-            <FlatList
-              data={savedEvents}
-              renderItem={({ item }) => (
-                <View style={{ marginBottom: 16 }}>
-                  <EventCard 
-                    event={item} 
-                    onPress={() => router.push({ pathname: '/event/[id]', params: { id: item.id } })} 
-                  />
-                </View>
-              )}
-              contentContainerStyle={styles.list}
+          )}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+        />
+      ) : null}
+
+      {!isLoading && !error && activeTab === 'events' && savedEvents.length > 0 ? (
+        <FlatList
+          data={savedEvents}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={Colors.accent}
+              colors={[Colors.accent]}
             />
-          ) : (
-            <EmptyState 
-              type="wishlist"
-              title="Nothing saved yet"
-              message="Find your perfect event and save it here!"
-              buttonLabel="Explore Events"
-              onPress={() => router.push('/')}
-            />
-          )
-        )}
-      </View>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.eventWrap}>
+              <EventCard
+                event={item}
+                isWishlisted={isEventWishlisted(item.id)}
+                onToggleWishlist={async () => {
+                  setSavedEvents((current) => current.filter((event) => event.id !== item.id));
+                  await toggleEvent(item.id);
+                }}
+                onPress={() => router.push({ pathname: '/event/[id]' as any, params: { id: item.id } })}
+              />
+            </View>
+          )}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+        />
+      ) : null}
+
+      {!isLoading &&
+      !error &&
+      ((activeTab === 'venues' && savedVenues.length === 0) || (activeTab === 'events' && savedEvents.length === 0))
+        ? renderEmpty
+        : null}
     </View>
   );
 }
@@ -132,9 +175,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingHorizontal: 20,
     marginBottom: 20,
   },
@@ -142,16 +182,6 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 28,
     fontFamily: 'Outfit_700Bold',
-  },
-  addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   tabs: {
     flexDirection: 'row',
@@ -170,27 +200,30 @@ const styles = StyleSheet.create({
   },
   tabText: {
     color: Colors.textSecondary,
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
   },
   activeTabText: {
     color: 'white',
   },
-  content: {
-    flex: 1,
-  },
   list: {
-    padding: 20,
+    padding: 16,
+    paddingBottom: 32,
+  },
+  eventWrap: {
+    marginBottom: 16,
   },
   stateWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 40,
-    gap: 10,
+    gap: 12,
   },
   stateText: {
     color: Colors.textSecondary,
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
+    textAlign: 'center',
+    paddingHorizontal: 24,
   },
 });

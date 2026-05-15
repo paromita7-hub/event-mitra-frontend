@@ -10,12 +10,16 @@ interface VenueListCardProps {
   venue: CustomerVenue;
   onPress?: () => void;
   highlighted?: boolean;
+  isWishlisted?: boolean;
+  onToggleWishlist?: () => void;
 }
 
 export const VenueListCard: React.FC<VenueListCardProps> = ({ 
   venue, 
   onPress, 
-  highlighted = false 
+  highlighted = false,
+  isWishlisted = false,
+  onToggleWishlist,
 }) => {
   const { width } = useWindowDimensions();
   const isTablet = width > 768;
@@ -42,8 +46,8 @@ export const VenueListCard: React.FC<VenueListCardProps> = ({
       <View style={styles.content}>
         <View style={styles.header}>
           <Text style={styles.location}>{venue.city}</Text>
-          <TouchableOpacity style={styles.heartBtn}>
-            <Feather name="heart" size={16} color="white" />
+          <TouchableOpacity style={styles.heartBtn} onPress={onToggleWishlist}>
+            <Feather name="heart" size={16} color={isWishlisted ? Colors.accent : 'white'} />
           </TouchableOpacity>
         </View>
 

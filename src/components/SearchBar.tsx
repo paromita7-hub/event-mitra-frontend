@@ -10,6 +10,8 @@ interface SearchBarProps {
   editable?: boolean;
   value?: string;
   onChangeText?: (value: string) => void;
+  autoFocus?: boolean;
+  onSubmitEditing?: () => void;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
@@ -18,6 +20,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   editable = false,
   value,
   onChangeText,
+  autoFocus = false,
+  onSubmitEditing,
 }) => {
   return (
     <TouchableOpacity 
@@ -33,9 +37,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             style={styles.input}
             placeholder={placeholder}
             placeholderTextColor={Colors.textSecondary}
-            autoFocus
+            autoFocus={autoFocus}
             value={value}
             onChangeText={onChangeText}
+            onSubmitEditing={onSubmitEditing}
           />
         ) : (
           <Text style={styles.text}>{placeholder}</Text>

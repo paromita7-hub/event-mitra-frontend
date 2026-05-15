@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { Colors } from '../constants/colors';
-import { CATEGORIES } from '../constants/dummyData';
+import { CATEGORIES } from '../constants/categories';
 
 interface CategoryChipProps {
   label: string;
@@ -41,8 +41,14 @@ const CategoryChip: React.FC<CategoryChipProps> = ({ label, icon, isActive, onPr
   );
 };
 
-export const CategoryChips: React.FC = () => {
-  const [activeId, setActiveId] = useState('1');
+interface CategoryChipsProps {
+  activeId?: string;
+  onSelect?: (category: string) => void;
+}
+
+export const CategoryChips: React.FC<CategoryChipsProps> = ({ activeId: controlledId, onSelect }) => {
+  const [internalActiveId, setInternalActiveId] = useState(CATEGORIES[0]?.id || '');
+  const activeId = controlledId ?? internalActiveId;
 
   return (
     <ScrollView
@@ -56,7 +62,10 @@ export const CategoryChips: React.FC = () => {
           label={cat.name}
           icon={cat.icon}
           isActive={activeId === cat.id}
-          onPress={() => setActiveId(cat.id)}
+          onPress={() => {
+            setInternalActiveId(cat.id);
+            onSelect?.(cat.name);
+          }}
         />
       ))}
     </ScrollView>

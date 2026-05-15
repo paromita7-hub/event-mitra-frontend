@@ -12,10 +12,26 @@ interface BookingCardProps {
 export const BookingCard: React.FC<BookingCardProps> = ({ booking }) => {
   const getStatusType = () => {
     switch (booking.status) {
-      case 'Upcoming': return 'success';
-      case 'Past': return 'surface';
-      case 'Cancelled': return 'error';
+      case 'confirmed': return 'success';
+      case 'pending_approval': return 'warning';
+      case 'completed': return 'surface';
+      case 'cancelled': return 'error';
       default: return 'surface';
+    }
+  };
+
+  const getStatusLabel = () => {
+    switch (booking.status) {
+      case 'pending_approval':
+        return 'Awaiting Confirmation';
+      case 'confirmed':
+        return 'Confirmed';
+      case 'completed':
+        return 'Completed';
+      case 'cancelled':
+        return 'Cancelled';
+      default:
+        return booking.status;
     }
   };
 
@@ -43,7 +59,7 @@ export const BookingCard: React.FC<BookingCardProps> = ({ booking }) => {
       </View>
       
       <View style={styles.footer}>
-        <Badge label={booking.status} type={getStatusType()} />
+        <Badge label={getStatusLabel()} type={getStatusType()} />
         <TouchableOpacity>
           <Text style={styles.actionText}>View Details</Text>
         </TouchableOpacity>

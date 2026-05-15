@@ -1,5 +1,7 @@
 import { API_BASE_URL } from '../constants/api';
+import { loadAuthSession, saveAuthSession } from './authStorage';
 import { getAccessToken } from './session';
+import { setAccessToken } from './session';
 
 type ApiErrorShape = {
   message: string;
@@ -25,6 +27,8 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
   requiresAuth?: boolean;
 };
 
+let refreshPromise: Promise<string | null> | null = null;
+
 const buildHeaders = (initHeaders?: HeadersInit, requiresAuth = true) => {
   const headers = new Headers(initHeaders);
 
@@ -47,12 +51,24 @@ export const apiRequest = async <T>(
   path: string,
   { body, headers, requiresAuth = true, ...options }: RequestOptions = {},
 ): Promise<ApiEnvelope<T>> => {
-  console.log(`API Request: ${options.method || 'GET'} ${API_BASE_URL}${path}`, { body, requiresAuth });
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: buildHeaders(headers, requiresAuth),
-    body: typeof body === 'undefined' ? undefined : JSON.stringify(body),
-  });
+  const execute = async (tokenRetry = true) => {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers: buildHeaders(headers, requiresAuth),
+      body: typeof body === 'undefined' ? undefined : JSON.stringify(body),
+    });
+
+    if (response.status === 401 && requiresAuth && tokenRetry) {
+      const nextToken = await refreshAccessToken();
+      if (nextToken) {
+        return execute(false);
+      }
+    }
+
+    return response;
+  };
+
+  const response = await execute();
 
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
 
@@ -66,4 +82,51 @@ export const apiRequest = async <T>(
   }
 
   return payload;
+};
+
+const refreshAccessToken = async () => {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    const session = await loadAuthSession();
+    if (!session?.refreshToken) return null;
+
+    const response = await fetch(`${API_BASE_URL}/auth/refresh-token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
+    });
+
+    const payload = (await response.json().catch(() => null)) as
+      | ApiEnvelope<{
+          accessToken: string;
+          refreshToken?: string;
+        }>
+      | null;
+
+    if (!response.ok || !payload?.success || !payload.data.accessToken) {
+      setAccessToken(null);
+      return null;
+    }
+
+    const nextAccessToken = payload.data.accessToken;
+    const nextRefreshToken = payload.data.refreshToken || session.refreshToken;
+
+    setAccessToken(nextAccessToken);
+    await saveAuthSession({
+      ...session,
+      accessToken: nextAccessToken,
+      refreshToken: nextRefreshToken,
+    });
+
+    return nextAccessToken;
+  })();
+
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
 };

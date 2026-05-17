@@ -161,7 +161,7 @@ export default function BookingsScreen() {
           renderItem={({ item }) => (
             <View style={styles.cardWrap}>
               <TouchableOpacity onPress={() => router.push(`/booking/${item.id}` as any)}>
-                <BookingCard booking={item} />
+                <BookingCard booking={item} onViewDetails={() => router.push(`/booking/${item.id}` as any)} />
               </TouchableOpacity>
               {activeTab === 'Upcoming' && item.status === 'confirmed' ? (
                 <TouchableOpacity onPress={() => handleCancel(item)}>

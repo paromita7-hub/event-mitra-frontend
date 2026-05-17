@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +20,8 @@ export default function BookingDetailScreen() {
   const [booking, setBooking] = useState<CustomerBooking | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const loadBooking = useCallback(async () => {
     if (!id) return;
@@ -158,20 +160,7 @@ export default function BookingDetailScreen() {
           <AuthButton
             label={booking.status === 'pending_approval' ? 'Cancel Request' : 'Cancel Booking'}
             variant="secondary"
-            onPress={() =>
-              Alert.alert('Cancel Booking?', 'Are you sure you want to cancel this booking?', [
-                { text: 'Keep Booking', style: 'cancel' },
-                {
-                  text: 'Cancel Booking',
-                  style: 'destructive',
-                  onPress: async () => {
-                    await bookingService.cancelBooking(booking.id, 'Customer requested');
-                    showToast('Booking cancelled', 'success');
-                    router.replace('/(tabs)/bookings' as any);
-                  },
-                },
-              ])
-            }
+            onPress={() => setShowCancelConfirm(true)}
           />
         </View>
       ) : null}
@@ -184,6 +173,44 @@ export default function BookingDetailScreen() {
           />
         </View>
       ) : null}
+
+      <Modal
+        visible={showCancelConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCancelConfirm(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Cancel booking?</Text>
+            <Text style={styles.modalSubtitle}>Are you sure you want to cancel this booking?</Text>
+            <View style={styles.modalActions}>
+              <AuthButton
+                label="Keep Booking"
+                variant="secondary"
+                onPress={() => setShowCancelConfirm(false)}
+                style={styles.modalBtn}
+              />
+              <AuthButton
+                label={isCancelling ? 'Cancelling...' : 'Cancel Booking'}
+                onPress={async () => {
+                  if (!booking) return;
+                  try {
+                    setIsCancelling(true);
+                    await bookingService.cancelBooking(booking.id, 'Customer requested');
+                    showToast('Booking cancelled', 'success');
+                    router.replace('/(tabs)/bookings' as any);
+                  } finally {
+                    setIsCancelling(false);
+                    setShowCancelConfirm(false);
+                  }
+                }}
+                loading={isCancelling}
+                style={[styles.modalBtn, styles.modalDangerBtn]}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -205,4 +232,41 @@ const styles = StyleSheet.create({
   link: { color: Colors.accent, fontFamily: 'Inter_600SemiBold', fontSize: 13, marginTop: 8 },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
   centerText: { color: Colors.textSecondary, fontFamily: 'Inter_500Medium', fontSize: 14, textAlign: 'center' },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  modalTitle: {
+    color: Colors.textPrimary,
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 20,
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    color: Colors.textSecondary,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 13,
+    marginBottom: 16,
+  },
+  modalActions: {
+    gap: 10,
+  },
+  modalBtn: {
+    width: '100%',
+  },
+  modalDangerBtn: {
+    backgroundColor: Colors.error,
+    borderColor: Colors.error,
+  },
 });

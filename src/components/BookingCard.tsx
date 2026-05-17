@@ -7,9 +7,10 @@ import { CustomerBooking } from '../types/customer';
 
 interface BookingCardProps {
   booking: CustomerBooking;
+  onViewDetails?: () => void;
 }
 
-export const BookingCard: React.FC<BookingCardProps> = ({ booking }) => {
+export const BookingCard: React.FC<BookingCardProps> = ({ booking, onViewDetails }) => {
   const getStatusType = () => {
     switch (booking.status) {
       case 'confirmed': return 'success';
@@ -60,7 +61,7 @@ export const BookingCard: React.FC<BookingCardProps> = ({ booking }) => {
       
       <View style={styles.footer}>
         <Badge label={getStatusLabel()} type={getStatusType()} />
-        <TouchableOpacity>
+        <TouchableOpacity onPress={onViewDetails} disabled={!onViewDetails}>
           <Text style={styles.actionText}>View Details</Text>
         </TouchableOpacity>
       </View>

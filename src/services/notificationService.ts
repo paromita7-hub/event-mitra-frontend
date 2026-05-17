@@ -1,6 +1,18 @@
 import { apiRequest } from './apiClient';
 import type { NotificationItem } from '../types/customer';
 
+type NotificationApi = Omit<NotificationItem, 'id'> & { _id: string };
+
+const mapNotification = (notification: NotificationApi): NotificationItem => ({
+  id: notification._id,
+  type: notification.type,
+  title: notification.title,
+  message: notification.message,
+  isRead: notification.isRead,
+  actionRoute: notification.actionRoute,
+  createdAt: notification.createdAt,
+});
+
 export const notificationService = {
   async getNotifications(options: Record<string, string | number | undefined> = {}) {
     const params = new URLSearchParams();
@@ -8,12 +20,12 @@ export const notificationService = {
       if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
     });
 
-    const response = await apiRequest<{ notifications: NotificationItem[] }>(
+    const response = await apiRequest<{ notifications: NotificationApi[] }>(
       `/notifications${params.toString() ? `?${params.toString()}` : ''}`,
     );
 
     return {
-      notifications: response.data.notifications,
+      notifications: response.data.notifications.map(mapNotification),
       pagination: response.pagination,
     };
   },

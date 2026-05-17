@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
-import { Feather, FontAwesome } from '@expo/vector-icons';
+import { FontAwesome } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
 
 interface SocialButtonProps {
@@ -10,20 +10,17 @@ interface SocialButtonProps {
 
 export const SocialButton: React.FC<SocialButtonProps> = ({ provider, onPress }) => {
   const isGoogle = provider === 'google';
+  const providerLabel = isGoogle ? 'Google' : 'Apple';
+  const iconName = isGoogle ? 'google' : 'apple';
+  const iconSize = isGoogle ? 20 : 22;
 
   return (
     <TouchableOpacity style={styles.button} onPress={onPress} activeOpacity={0.8}>
       <View style={styles.iconContainer}>
-        {isGoogle ? (
-          <FontAwesome name="google" size={20} color="white" />
-        ) : (
-          <FontAwesome name="apple" size={22} color="white" />
-        )}
+        <FontAwesome name={iconName} size={iconSize} color="white" />
       </View>
-      <Text style={styles.text}>
-        Continue with {isGoogle ? 'Google' : 'Apple'}
-      </Text>
-      <View style={{ width: 22 }} /> {/* Spacing balance */}
+      <Text style={styles.text}>{`Continue with ${providerLabel}`}</Text>
+      <View style={styles.spacer} />
     </TouchableOpacity>
   );
 };
@@ -45,6 +42,9 @@ const styles = StyleSheet.create({
     width: 24,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  spacer: {
+    width: 22,
   },
   text: {
     fontFamily: 'Inter_500Medium',

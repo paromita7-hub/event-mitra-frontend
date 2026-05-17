@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, RefreshControl, Alert, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, RefreshControl, FlatList, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
@@ -41,6 +41,8 @@ export default function BookingsScreen() {
   });
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CustomerBooking | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const loadBookings = useCallback(async (tab: BookingTab, page = 1, append = false) => {
     try {
@@ -82,31 +84,27 @@ export default function BookingsScreen() {
   const currentBookings = useMemo(() => bookingsByTab[activeTab], [activeTab, bookingsByTab]);
   const isLoading = loadingByTab[activeTab];
 
-  const handleCancel = useCallback(
-    (booking: CustomerBooking) => {
-      Alert.alert(
-        'Cancel Booking?',
-        `Refund estimate: ${formatCurrency(booking.cancellation?.refundAmount || booking.payment?.advancePaid || 0)}`,
-        [
-          { text: 'Keep Booking', style: 'cancel' },
-          {
-            text: 'Cancel Booking',
-            style: 'destructive',
-            onPress: async () => {
-              await bookingService.cancelBooking(booking.id, 'Customer requested');
-              showToast('Booking cancelled', 'success');
-              await Promise.all([
-                loadBookings('Upcoming'),
-                loadBookings('Past'),
-                loadBookings('Cancelled'),
-              ]);
-            },
-          },
-        ],
-      );
-    },
-    [loadBookings, showToast],
-  );
+  const handleCancel = useCallback((booking: CustomerBooking) => {
+    setCancelTarget(booking);
+  }, []);
+
+  const confirmCancel = useCallback(async () => {
+    if (!cancelTarget) return;
+
+    try {
+      setIsCancelling(true);
+      await bookingService.cancelBooking(cancelTarget.id, 'Customer requested');
+      showToast('Booking cancelled', 'success');
+      await Promise.all([
+        loadBookings('Upcoming'),
+        loadBookings('Past'),
+        loadBookings('Cancelled'),
+      ]);
+    } finally {
+      setIsCancelling(false);
+      setCancelTarget(null);
+    }
+  }, [cancelTarget, loadBookings, showToast]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 20 }]}>
@@ -198,6 +196,36 @@ export default function BookingsScreen() {
           onPress={activeTab === 'Upcoming' ? () => router.push('/search?type=venues' as any) : undefined}
         />
       ) : null}
+
+      <Modal
+        visible={Boolean(cancelTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCancelTarget(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Cancel booking?</Text>
+            <Text style={styles.modalSubtitle}>
+              Refund estimate:{' '}
+              {formatCurrency(cancelTarget?.cancellation?.refundAmount || cancelTarget?.payment?.advancePaid || 0)}
+            </Text>
+            <View style={styles.modalActions}>
+              <AuthButton
+                label="Keep Booking"
+                variant="secondary"
+                onPress={() => setCancelTarget(null)}
+                style={styles.modalBtn}
+              />
+              <AuthButton
+                label={isCancelling ? 'Cancelling...' : 'Cancel Booking'}
+                onPress={() => void confirmCancel()}
+                loading={isCancelling}
+                style={[styles.modalBtn, styles.modalDangerBtn]}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -272,5 +300,42 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     textAlign: 'center',
     paddingHorizontal: 24,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  modalTitle: {
+    color: Colors.textPrimary,
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 20,
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    color: Colors.textSecondary,
+    fontFamily: 'Inter_400Regular',
+    fontSize: 13,
+    marginBottom: 16,
+  },
+  modalActions: {
+    gap: 10,
+  },
+  modalBtn: {
+    width: '100%',
+  },
+  modalDangerBtn: {
+    backgroundColor: Colors.error,
+    borderColor: Colors.error,
   },
 });

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useReducer, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, ReactNode } from 'react';
 import { AuthRole, AuthSessionPayload, loginUser } from '../services/authApi';
 import { clearAuthSession, loadAuthSession, saveAuthSession } from '../services/authStorage';
 import { setAccessToken } from '../services/session';
@@ -101,62 +101,71 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
-  const buildAuthUser = (payload: AuthSessionPayload): AuthUser => ({
-    id: payload.user._id,
-    role: payload.user.role,
-    firstName: payload.user.firstName,
-    lastName: payload.user.lastName,
-    email: payload.user.email,
-    phone: payload.user.phone,
-    city: payload.user.city,
-    avatar: payload.user.avatar,
-    businessName: payload.organizerProfile?.businessName,
-  });
+  const buildAuthUser = useCallback(
+    (payload: AuthSessionPayload): AuthUser => ({
+      id: payload.user._id,
+      role: payload.user.role,
+      firstName: payload.user.firstName,
+      lastName: payload.user.lastName,
+      email: payload.user.email,
+      phone: payload.user.phone,
+      city: payload.user.city,
+      avatar: payload.user.avatar,
+      businessName: payload.organizerProfile?.businessName,
+    }),
+    [],
+  );
 
-  const setAuthSession = (payload: AuthSessionPayload) => {
-    const nextUser = buildAuthUser(payload);
-    setAccessToken(payload.accessToken);
-    void saveAuthSession({
-      accessToken: payload.accessToken,
-      refreshToken: payload.refreshToken,
-      user: nextUser,
-    });
-    dispatch({
-      type: 'LOGIN_SUCCESS',
-      payload: {
-        user: nextUser,
-        role: payload.user.role,
+  const setAuthSession = useCallback(
+    (payload: AuthSessionPayload) => {
+      const nextUser = buildAuthUser(payload);
+      setAccessToken(payload.accessToken);
+      void saveAuthSession({
         accessToken: payload.accessToken,
         refreshToken: payload.refreshToken,
-      },
-    });
-  };
+        user: nextUser,
+      });
+      dispatch({
+        type: 'LOGIN_SUCCESS',
+        payload: {
+          user: nextUser,
+          role: payload.user.role,
+          accessToken: payload.accessToken,
+          refreshToken: payload.refreshToken,
+        },
+      });
+    },
+    [buildAuthUser],
+  );
 
-  const login = async (email: string, password: string, role: AuthRole) => {
-    dispatch({ type: 'SET_LOADING', payload: true });
+  const login = useCallback(
+    async (email: string, password: string, role: AuthRole) => {
+      dispatch({ type: 'SET_LOADING', payload: true });
 
-    try {
-      const response = await loginUser({ email, password, role });
-      setAuthSession(response.data);
-      return { success: true };
-    } catch (error) {
-      dispatch({ type: 'SET_LOADING', payload: false });
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Invalid email or password. Please try again.',
-      };
-    }
-  };
+      try {
+        const response = await loginUser({ email, password, role });
+        setAuthSession(response.data);
+        return { success: true };
+      } catch (error) {
+        dispatch({ type: 'SET_LOADING', payload: false });
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Invalid email or password. Please try again.',
+        };
+      }
+    },
+    [setAuthSession],
+  );
 
-  const logout = () => {
+  const logout = useCallback(() => {
     void clearAuthSession();
     setAccessToken(null);
     dispatch({ type: 'LOGOUT' });
-  };
+  }, []);
 
-  const setUser = (user: AuthUser) => {
+  const setUser = useCallback((user: AuthUser) => {
     dispatch({ type: 'SET_USER', payload: user });
-  };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -213,11 +222,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, []);
 
-  return (
-    <AuthContext.Provider value={{ ...state, login, logout, setUser, updateUser: setUser, setAuthSession }}>
-      {children}
-    </AuthContext.Provider>
+  const contextValue = useMemo(
+    () => ({
+      ...state,
+      login,
+      logout,
+      setUser,
+      updateUser: setUser,
+      setAuthSession,
+    }),
+    [state, login, logout, setUser, setAuthSession],
   );
+
+  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -156,7 +156,11 @@ export default function VenueReviewsScreen() {
             <View style={styles.starRow}>
               {[1, 2, 3, 4, 5].map((value) => (
                 <TouchableOpacity key={value} onPress={() => setRating(value)}>
-                  <Feather name="star" size={26} color={value <= rating ? Colors.accent : Colors.textMuted} />
+                  <Ionicons
+                    name={value <= rating ? 'star' : 'star-outline'}
+                    size={26}
+                    color={value <= rating ? Colors.accent : Colors.textMuted}
+                  />
                 </TouchableOpacity>
               ))}
             </View>
@@ -192,7 +196,15 @@ export default function VenueReviewsScreen() {
                   showToast('Review submitted', 'success');
                   await loadReviews();
                 } catch (saveError) {
-                  showToast(saveError instanceof Error ? saveError.message : 'Unable to submit review.', 'error');
+                  const message =
+                    saveError instanceof Error ? saveError.message : 'Unable to submit review.';
+                  if (message.toLowerCase().includes('already reviewed')) {
+                    setShowWriteReview(false);
+                    setCanReview(false);
+                    showToast(message, 'info');
+                    return;
+                  }
+                  showToast(message, 'error');
                 } finally {
                   setSaving(false);
                 }

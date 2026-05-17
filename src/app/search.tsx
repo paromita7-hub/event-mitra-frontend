@@ -39,6 +39,7 @@ export default function SearchScreen() {
   }>();
   const { isVenueWishlisted, toggleVenue, isEventWishlisted, toggleEvent } = useWishlist();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recentSearchesRef = useRef<string[]>([]);
   const [query, setQuery] = useState(params.q || '');
   const [venues, setVenues] = useState<CustomerVenue[]>([]);
   const [events, setEvents] = useState<CustomerEvent[]>([]);
@@ -69,10 +70,10 @@ export default function SearchScreen() {
     const trimmed = value.trim();
     if (trimmed.length < 2) return;
 
-    const next = [trimmed, ...recentSearches.filter((item) => item !== trimmed)].slice(0, 5);
+    const next = [trimmed, ...recentSearchesRef.current.filter((item) => item !== trimmed)].slice(0, 5);
     setRecentSearches(next);
     await AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
-  }, [recentSearches]);
+  }, []);
 
   const runSearch = useCallback(
     async (nextQuery: string, nextPage = 1, append = false) => {
@@ -129,6 +130,10 @@ export default function SearchScreen() {
   }, [loadRecentSearches]);
 
   useEffect(() => {
+    recentSearchesRef.current = recentSearches;
+  }, [recentSearches]);
+
+  useEffect(() => {
     if (params.q || params.city || params.organizerId) {
       void runSearch(params.q || '', 1, false);
     }
@@ -147,7 +152,7 @@ export default function SearchScreen() {
     }
 
     debounceRef.current = setTimeout(() => {
-      if (query.trim().length >= 2) {
+      if (query.trim().length >= 2 || params.city) {
         void runSearch(query, 1, false);
       }
     }, 300);
@@ -155,7 +160,7 @@ export default function SearchScreen() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query, runSearch]);
+  }, [params.city, query, runSearch]);
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
@@ -172,12 +177,6 @@ export default function SearchScreen() {
     if (label === 'Venues') setActiveType('venues');
     if (label === 'Events') setActiveType('events');
   }, []);
-
-  useEffect(() => {
-    if (query.trim().length >= 2 || params.city) {
-      void runSearch(query, 1, false);
-    }
-  }, [activeType, params.city, query, runSearch]);
 
   const showInitialState = !query.trim() && !params.city && venues.length === 0 && events.length === 0 && !isLoading;
 

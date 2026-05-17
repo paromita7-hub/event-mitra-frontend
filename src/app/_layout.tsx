@@ -32,6 +32,8 @@ function NavigationHandler() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === 'auth';
+    const inOrganizerGroup = segments[0] === 'organizer';
+    const customerOnlyRoots = new Set(['(tabs)', 'booking', 'ticket', 'profile', 'enquiry', 'notifications']);
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to welcome if not authenticated and not in auth flow
@@ -43,8 +45,16 @@ function NavigationHandler() {
       } else {
         router.replace('/(tabs)' as any);
       }
+    } else if (isAuthenticated && role === 'organizer' && customerOnlyRoots.has(segments[0] || '')) {
+      router.replace('/organizer/(tabs)/dashboard' as any);
+    } else if (isAuthenticated && role === 'customer' && inOrganizerGroup) {
+      router.replace('/(tabs)' as any);
     }
-  }, [isAuthenticated, role, segments, isLoading]);
+  }, [isAuthenticated, role, segments, isLoading, router]);
+
+  if (isLoading) {
+    return null;
+  }
 
   return (
     <Stack
@@ -83,30 +93,38 @@ export default function RootLayout() {
     Inter_500Medium_Italic,
   });
 
+  return (
+    <SafeAreaProvider>
+      <AuthProvider>
+        <AppShell fontsLoaded={loaded} />
+      </AuthProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppShell({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const { isLoading } = useAuth();
+
   useEffect(() => {
-    if (loaded) {
+    if (fontsLoaded && !isLoading) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [fontsLoaded, isLoading]);
 
-  if (!loaded) {
+  if (!fontsLoaded || isLoading) {
     return null;
   }
 
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <ToastProvider>
-          <NotificationProvider>
-            <WishlistProvider>
-              <ThemeProvider value={DarkTheme}>
-                <NavigationHandler />
-                <StatusBar style="light" />
-              </ThemeProvider>
-            </WishlistProvider>
-          </NotificationProvider>
-        </ToastProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <ToastProvider>
+      <NotificationProvider>
+        <WishlistProvider>
+          <ThemeProvider value={DarkTheme}>
+            <NavigationHandler />
+            <StatusBar style="light" />
+          </ThemeProvider>
+        </WishlistProvider>
+      </NotificationProvider>
+    </ToastProvider>
   );
 }

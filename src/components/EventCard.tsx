@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { Colors } from '../constants/colors';
 import { CustomerEvent } from '../types/customer';
+import { formatShortDate } from '../utils/format';
 
 interface EventCardProps {
   event: CustomerEvent;
@@ -20,8 +21,10 @@ export const EventCard: React.FC<EventCardProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const CARD_WIDTH = width > 600 ? 340 : width * 0.8;
-
-  const [day, month] = event.date.split(' ');
+  const formattedDate = formatShortDate(event.rawDate || event.date);
+  const dateParts = formattedDate.split(' ').filter(Boolean);
+  const day = dateParts[0] || '--';
+  const month = (dateParts[1] || '').replace(',', '');
 
   return (
     <TouchableOpacity 
@@ -38,7 +41,7 @@ export const EventCard: React.FC<EventCardProps> = ({
         
         <View style={styles.dateBadge}>
           <Text style={styles.dateText}>{day}</Text>
-          <Text style={styles.monthText}>{month.replace(',', '')}</Text>
+          <Text style={styles.monthText}>{month || 'TBA'}</Text>
         </View>
 
         <TouchableOpacity style={styles.wishlistBtn} onPress={onToggleWishlist}>

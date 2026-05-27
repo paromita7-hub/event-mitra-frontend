@@ -7,10 +7,12 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { Colors } from '../../../constants/colors';
 import { getOrganizerBooking, confirmOrganizerBooking, declineOrganizerBooking, completeOrganizerBooking, cancelOrganizerBooking, organizerMappers } from '../../../services/organizerApi';
+import { useOrganizerStackScrollPadding } from '../../../hooks/useOrganizerTabBarInsets';
 
 export default function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const [booking, setBooking] = useState<Awaited<ReturnType<typeof getOrganizerBooking>> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,7 +103,7 @@ export default function BookingDetailScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}>
         {isLoading ? (
           <View style={styles.centerState}>
             <ActivityIndicator color={Colors.accent} />

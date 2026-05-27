@@ -10,10 +10,12 @@ import { ReviewCard } from '../../components/organizer/ReviewCard';
 import { getOrganizerReviews, organizerMappers, replyToOrganizerReview } from '../../services/organizerApi';
 
 import { useResponsive } from '../../hooks/useResponsive';
+import { useOrganizerStackScrollPadding } from '../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 
 export default function ReviewsScreen() {
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const { isLarge } = useResponsive();
   const [activeFilter, setActiveFilter] = useState<'All' | '5★' | '4★' | '3★' | 'Unread'>('All');
@@ -99,7 +101,7 @@ export default function ReviewsScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}
       >
         <ResponsiveContainer>
           <View style={isLarge ? styles.desktopRow : {}}>

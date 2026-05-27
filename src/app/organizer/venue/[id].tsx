@@ -12,11 +12,13 @@ import { BookingRequestCard } from '../../../components/organizer/BookingRequest
 import { ReviewCard } from '../../../components/organizer/ReviewCard';
 import { getOrganizerVenue, organizerMappers, toggleOrganizerVenueStatus, updateOrganizerVenueAvailability } from '../../../services/organizerApi';
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerStackScrollPadding } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 
 export default function VenueManagementScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const { width: SCREEN_WIDTH } = useWindowDimensions();
   const { isLarge } = useResponsive();
@@ -95,7 +97,7 @@ export default function VenueManagementScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}>
         <View style={styles.imageHeader}>
           <Image source={{ uri: uiVenue?.coverImage || 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=2070&auto=format&fit=crop' }} style={styles.coverImage} />
           <ResponsiveContainer>

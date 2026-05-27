@@ -12,13 +12,15 @@ import { confirmOrganizerBooking, declineOrganizerBooking, getOrganizerBookings,
 const FILTER_OPTIONS = ['All', 'Confirmed', 'Pending Approval', 'Completed', 'Cancelled'] as const;
 
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerTabBarInsets } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 
 export default function BookingsScreen() {
   const insets = useSafeAreaInsets();
+  const { scrollPaddingBottom } = useOrganizerTabBarInsets();
   const router = useRouter();
   const [activeFilter, setActiveFilter] = useState<typeof FILTER_OPTIONS[number]>('All');
-  const { isLarge } = useResponsive();
+  const { isLarge, isSmall } = useResponsive();
   const [sortOrder, setSortOrder] = useState<'latest' | 'earliest'>('latest');
   const [venueFilter, setVenueFilter] = useState<string>('All Venues');
   const [bookings, setBookings] = useState<ReturnType<typeof organizerMappers.mapBooking>[]>([]);
@@ -120,13 +122,13 @@ export default function BookingsScreen() {
           </ScrollView>
         </View>
 
-        <View style={styles.sortRow}>
-          <TouchableOpacity style={styles.sortBtn} onPress={() => setSortOrder((current) => current === 'latest' ? 'earliest' : 'latest')}>
+        <View style={[styles.sortRow, isSmall && styles.sortRowWrap]}>
+          <TouchableOpacity style={[styles.sortBtn, isSmall && styles.sortBtnFlexible]} onPress={() => setSortOrder((current) => current === 'latest' ? 'earliest' : 'latest')}>
             <Feather name="list" size={16} color={Colors.textSecondary} />
             <Text style={styles.sortBtnText}>Sort: {sortOrder === 'latest' ? 'Latest' : 'Earliest'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.sortBtn}
+            style={[styles.sortBtn, isSmall && styles.sortBtnFlexible]}
             onPress={() => {
               const currentIndex = venueOptions.indexOf(venueFilter);
               const nextIndex = (currentIndex + 1) % venueOptions.length;
@@ -141,7 +143,7 @@ export default function BookingsScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={[styles.content, { paddingBottom: 100 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: scrollPaddingBottom }]}
       >
         <ResponsiveContainer>
           {isLoading ? (
@@ -228,6 +230,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     marginBottom: 16,
+  },
+  sortRowWrap: {
+    flexWrap: 'wrap',
+  },
+  sortBtnFlexible: {
+    flex: 1,
+    minWidth: 140,
   },
   sortBtn: {
     flexDirection: 'row',

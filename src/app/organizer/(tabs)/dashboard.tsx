@@ -16,10 +16,12 @@ import { ReviewCard } from '../../../components/organizer/ReviewCard';
 import { getOrganizerDashboard, getOrganizerUnreadNotificationCount, type OrganizerDashboard } from '../../../services/organizerApi';
 
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerTabBarInsets } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
+  const { scrollPaddingBottom } = useOrganizerTabBarInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { isLarge, isMedium } = useResponsive();
@@ -75,7 +77,7 @@ export default function DashboardScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}
       >
         <ResponsiveContainer>
           {/* Welcome Section */}

@@ -22,7 +22,8 @@ export interface VenueListing {
   eventTypes: string[];
   rating: number;
   reviewCount: number;
-  status: 'Active' | 'Inactive' | 'Under Review';
+  status: 'Active' | 'Inactive' | 'Under Review' | 'Rejected';
+  rejectionReason?: string;
   totalBookings: number;
   totalRevenue: number;
   description: string;

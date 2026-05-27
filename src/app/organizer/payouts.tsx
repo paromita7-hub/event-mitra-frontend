@@ -10,10 +10,12 @@ import { PayoutCard } from '../../components/organizer/PayoutCard';
 import { getOrganizerAccount, getOrganizerPayouts, organizerMappers, updateOrganizerBankAccount } from '../../services/organizerApi';
 
 import { useResponsive } from '../../hooks/useResponsive';
+import { useOrganizerStackScrollPadding } from '../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 
 export default function PayoutsScreen() {
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const { isLarge } = useResponsive();
   const [bankName, setBankName] = useState('');
@@ -90,7 +92,7 @@ export default function PayoutsScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}
       >
         <ResponsiveContainer>
           {isLoading ? (

@@ -11,6 +11,7 @@ import { StatusBadge } from '../../../components/organizer/StatusBadge';
 import { ReviewCard } from '../../../components/organizer/ReviewCard';
 import { getOrganizerEvent, organizerMappers, toggleOrganizerEventStatus, updateOrganizerEvent } from '../../../services/organizerApi';
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerStackScrollPadding } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 
 const TicketSoldDonut = ({ progress }: { progress: number }) => {
@@ -48,6 +49,7 @@ const TicketSoldDonut = ({ progress }: { progress: number }) => {
 export default function EventManagementScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const { isLarge, isMedium } = useResponsive();
   const [event, setEvent] = useState<Awaited<ReturnType<typeof getOrganizerEvent>> | null>(null);
@@ -110,7 +112,7 @@ export default function EventManagementScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}>
         <View style={styles.imageHeader}>
           <Image source={{ uri: uiEvent?.coverImage || 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=2070&auto=format&fit=crop' }} style={styles.coverImage} />
           <ResponsiveContainer>

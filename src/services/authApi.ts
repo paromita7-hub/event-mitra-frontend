@@ -10,7 +10,7 @@ type ApiEnvelope<T> = {
   }>;
 };
 
-export type AuthRole = 'customer' | 'organizer';
+export type AuthRole = 'customer' | 'organizer' | 'admin';
 
 export type AuthUserPayload = {
   _id: string;
@@ -90,6 +90,9 @@ export const registerUser = (payload: RegisterPayload) =>
 
 export const loginUser = (payload: LoginPayload) =>
   post<AuthSessionPayload>('/auth/login', payload);
+
+export const adminLoginUser = (email: string, password: string) =>
+  post<AuthSessionPayload>('/auth/admin-login', { email, password });
 
 export const verifyOtp = (payload: VerifyOtpPayload) =>
   post<AuthSessionPayload | { verified: true }>('/auth/verify-otp', payload);

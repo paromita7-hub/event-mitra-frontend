@@ -37,13 +37,15 @@ const BookingTrendCurve = ({ data }: { data: Array<{ month: string; count: numbe
 };
 
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerTabBarInsets } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 
 export default function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { isLarge } = useResponsive();
-  const [period, setPeriod] = useState<'3m' | '6m' | '12m'>('6m');
+  const { isLarge, isSmall } = useResponsive();
+  const { scrollPaddingBottom } = useOrganizerTabBarInsets();
+  const [period, setPeriod] = useState<'1m' | '3m' | '6m' | '1y'>('6m');
   const [analytics, setAnalytics] = useState<Awaited<ReturnType<typeof getOrganizerAnalytics>> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,10 +70,10 @@ export default function AnalyticsScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ResponsiveContainer>
-        <View style={styles.header}>
+        <View style={[styles.header, isSmall && styles.headerStacked]}>
           <Text style={styles.title}>Analytics</Text>
-          <View style={styles.periodRow}>
-            {(['3m', '6m', '12m'] as const).map((value) => (
+          <View style={[styles.periodRow, isSmall && styles.periodRowWrap]}>
+            {(['1m', '3m', '6m', '1y'] as const).map((value) => (
               <TouchableOpacity
                 key={value}
                 style={[styles.periodBtn, period === value && styles.periodBtnActive]}
@@ -88,7 +90,7 @@ export default function AnalyticsScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}
       >
         <ResponsiveContainer>
           {isLoading ? (
@@ -232,6 +234,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 16,
+  },
+  headerStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  periodRowWrap: {
+    flexWrap: 'wrap',
   },
   title: {
     color: 'white',

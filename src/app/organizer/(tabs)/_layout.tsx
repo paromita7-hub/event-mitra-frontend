@@ -1,14 +1,15 @@
 import { Tabs } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Colors } from '../../../constants/colors';
-import { View, Platform, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerTabBarInsets } from '../../../hooks/useOrganizerTabBarInsets';
 
 export default function OrganizerTabsLayout() {
   const { isLarge, isMedium } = useResponsive();
   const { width } = useWindowDimensions();
+  const { tabBarStyle, isFloating } = useOrganizerTabBarInsets();
 
-  const isFloating = isLarge || isMedium;
   const tabWidthValue = isLarge ? 600 : isMedium ? 500 : width;
   const horizontalPadding = isFloating ? (width - tabWidthValue) / 2 : 0;
 
@@ -17,24 +18,11 @@ export default function OrganizerTabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: Colors.surface,
-          borderTopColor: Colors.border,
-          borderTopWidth: 1,
-          height: isFloating ? 70 : (Platform.OS === 'ios' ? 88 : 68),
-          paddingBottom: isFloating ? 0 : (Platform.OS === 'ios' ? 28 : 12),
-          paddingTop: isFloating ? 0 : 12,
-          elevation: isFloating ? 5 : 0,
-          position: isFloating ? 'absolute' : 'relative',
-          bottom: isFloating ? 24 : 0,
+          ...tabBarStyle,
           left: isFloating ? horizontalPadding : 0,
           right: isFloating ? horizontalPadding : 0,
-          borderRadius: isFloating ? 35 : 0,
           width: isFloating ? tabWidthValue : '100%',
           alignSelf: 'center',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 10,
         },
         tabBarActiveTintColor: Colors.accent,
         tabBarInactiveTintColor: Colors.textSecondary,
@@ -83,4 +71,3 @@ export default function OrganizerTabsLayout() {
     </Tabs>
   );
 }
-

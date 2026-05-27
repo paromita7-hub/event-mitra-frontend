@@ -11,10 +11,12 @@ import { PublicEventListingCard } from '../../../components/organizer/PublicEven
 import { getOrganizerEvents, getOrganizerVenues, organizerMappers } from '../../../services/organizerApi';
 
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerTabBarInsets } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 
 export default function ListingsScreen() {
   const insets = useSafeAreaInsets();
+  const { scrollPaddingBottom } = useOrganizerTabBarInsets();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'venues' | 'events'>('venues');
   const { isLarge, isMedium } = useResponsive();
@@ -76,7 +78,7 @@ export default function ListingsScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={[styles.content, { paddingBottom: 120 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: scrollPaddingBottom }]}
       >
         <ResponsiveContainer>
           {isLoading ? (

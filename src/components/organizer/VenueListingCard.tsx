@@ -40,7 +40,10 @@ export const VenueListingCard: React.FC<VenueListingCardProps> = ({
 
       <View style={styles.content}>
         <Text style={styles.name} numberOfLines={1}>{venue.name}</Text>
-        
+        {venue.status === 'Rejected' && venue.rejectionReason ? (
+          <Text style={styles.rejectionReason}>Reason: {venue.rejectionReason}</Text>
+        ) : null}
+
         {mini ? (
           <View style={styles.miniStats}>
             <Text style={[styles.miniStatsText, { flex: 1 }]} numberOfLines={1}>
@@ -118,6 +121,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: 'Outfit_600SemiBold',
     marginBottom: 6,
+  },
+  rejectionReason: {
+    color: Colors.warning,
+    fontSize: 12,
+    marginBottom: 6,
+    fontFamily: 'Inter_400Regular',
   },
   locationRow: {
     flexDirection: 'row',

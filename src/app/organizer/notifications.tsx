@@ -10,9 +10,11 @@ import { NotificationItem } from '../../components/organizer/NotificationItem';
 import { getOrganizerNotifications, markAllOrganizerNotificationsRead, markOrganizerNotificationRead, organizerMappers } from '../../services/organizerApi';
 
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { useOrganizerStackScrollPadding } from '../../hooks/useOrganizerTabBarInsets';
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const [notifications, setNotifications] = useState<ReturnType<typeof organizerMappers.mapNotification>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,7 +77,7 @@ export default function NotificationsScreen() {
 
       <ScrollView 
         showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}
       >
         <ResponsiveContainer>
           {isLoading ? (

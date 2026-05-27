@@ -10,10 +10,12 @@ import { Colors } from '../../constants/colors';
 import { EnquiryCard } from '../../components/organizer/EnquiryCard';
 import { closeOrganizerEnquiry, getOrganizerEnquiries, organizerMappers, replyToOrganizerEnquiry } from '../../services/organizerApi';
 import { useResponsive } from '../../hooks/useResponsive';
+import { useOrganizerStackScrollPadding } from '../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 
 export default function EnquiriesScreen() {
   const insets = useSafeAreaInsets();
+  const scrollPaddingBottom = useOrganizerStackScrollPadding(32);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'New' | 'Replied' | 'Closed'>('New');
   const [showReplySheet, setShowReplySheet] = useState(false);
@@ -120,7 +122,7 @@ export default function EnquiriesScreen() {
         </View>
       </ResponsiveContainer>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: 100 }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: scrollPaddingBottom }]}>
         <ResponsiveContainer>
           {isLoading ? (
             <View style={styles.loadingState}>

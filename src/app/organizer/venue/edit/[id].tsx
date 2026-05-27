@@ -7,10 +7,12 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { Colors } from '../../../../constants/colors';
 import { getOrganizerVenue, updateOrganizerVenue } from '../../../../services/organizerApi';
+import { useOrganizerFormFooterInsets } from '../../../../hooks/useOrganizerTabBarInsets';
 
 export default function EditVenueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { footerPaddingBottom, scrollPaddingBottom } = useOrganizerFormFooterInsets();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -110,7 +112,7 @@ export default function EditVenueScreen() {
         <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140, paddingHorizontal: 20 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom, paddingHorizontal: 20 }}>
         {isLoading ? (
           <View style={styles.centerState}>
             <ActivityIndicator color={Colors.accent} />
@@ -146,7 +148,7 @@ export default function EditVenueScreen() {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: footerPaddingBottom }]}>
         <TouchableOpacity style={styles.submitBtn} onPress={() => void handleSubmit()}>
           <Text style={styles.submitText}>{isSaving ? 'Saving...' : 'Save Changes'}</Text>
         </TouchableOpacity>
@@ -250,7 +252,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
     backgroundColor: Colors.bg,
     borderTopWidth: 1,
     borderTopColor: Colors.border,

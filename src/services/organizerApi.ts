@@ -117,7 +117,8 @@ type VenueApi = {
   reviewCount?: number;
   totalBookings?: number;
   totalRevenue?: number;
-  status: 'active' | 'inactive' | 'under_review';
+  status: 'active' | 'inactive' | 'under_review' | 'rejected';
+  rejectionReason?: string;
   availability?: {
     blockedDates?: string[];
     bookedDates?: string[];
@@ -448,6 +449,8 @@ const venueStatusLabel = (status: VenueApi['status']) => {
       return 'Inactive';
     case 'under_review':
       return 'Under Review';
+    case 'rejected':
+      return 'Rejected';
     default:
       return status;
   }
@@ -535,6 +538,7 @@ const mapVenue = (venue: VenueApi): VenueListing => ({
   rating: venue.rating || 0,
   reviewCount: venue.reviewCount || 0,
   status: venueStatusLabel(venue.status) as VenueListing['status'],
+  rejectionReason: venue.rejectionReason,
   totalBookings: venue.totalBookings || 0,
   totalRevenue: venue.totalRevenue || 0,
   description: venue.description || '',
@@ -747,7 +751,7 @@ export const getOrganizerDashboard = async (): Promise<OrganizerDashboard> => {
   };
 };
 
-export const getOrganizerAnalytics = async (period: '3m' | '6m' | '12m' = '6m') => {
+export const getOrganizerAnalytics = async (period: '1m' | '3m' | '6m' | '1y' = '6m') => {
   const response = await apiRequest<AnalyticsResponse>(`/organizer/analytics?period=${period}`);
   return response.data;
 };

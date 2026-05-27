@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, ReactNode } from 'react';
-import { AuthRole, AuthSessionPayload, loginUser } from '../services/authApi';
+import { AuthRole, AuthSessionPayload, adminLoginUser, loginUser } from '../services/authApi';
 import { clearAuthSession, loadAuthSession, saveAuthSession } from '../services/authStorage';
 import { setAccessToken } from '../services/session';
 import { getCurrentUser } from '../services/userApi';
@@ -75,7 +75,7 @@ const authReducer = (state: AuthState, action: AuthAction): AuthState => {
         ...state,
         user: action.payload,
         isAuthenticated: true,
-        role: action.payload.role as 'customer' | 'organizer',
+        role: action.payload.role,
         isLoading: false,
       };
     case 'SET_LOADING':
@@ -90,6 +90,7 @@ const authReducer = (state: AuthState, action: AuthAction): AuthState => {
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string, role: AuthRole) => Promise<{ success: boolean; error?: string }>;
+  adminLogin: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   setUser: (user: AuthUser) => void;
   updateUser: (user: AuthUser) => void;
@@ -151,6 +152,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return {
           success: false,
           error: error instanceof Error ? error.message : 'Invalid email or password. Please try again.',
+        };
+      }
+    },
+    [setAuthSession],
+  );
+
+  const adminLogin = useCallback(
+    async (email: string, password: string) => {
+      dispatch({ type: 'SET_LOADING', payload: true });
+      try {
+        const response = await adminLoginUser(email, password);
+        setAuthSession(response.data);
+        return { success: true };
+      } catch (error) {
+        dispatch({ type: 'SET_LOADING', payload: false });
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : 'Access denied. Admin only.',
         };
       }
     },
@@ -226,12 +245,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     () => ({
       ...state,
       login,
+      adminLogin,
       logout,
       setUser,
       updateUser: setUser,
       setAuthSession,
     }),
-    [state, login, logout, setUser, setAuthSession],
+    [state, login, adminLogin, logout, setUser, setAuthSession],
   );
 
   return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;

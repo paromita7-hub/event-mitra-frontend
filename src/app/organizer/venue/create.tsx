@@ -7,9 +7,11 @@ import { useRouter } from 'expo-router';
 import { Colors } from '../../../constants/colors';
 import { createOrganizerVenue } from '../../../services/organizerApi';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
+import { useOrganizerFormFooterInsets } from '../../../hooks/useOrganizerTabBarInsets';
 
 export default function CreateVenueScreen() {
   const insets = useSafeAreaInsets();
+  const { footerPaddingBottom, scrollPaddingBottom } = useOrganizerFormFooterInsets();
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [form, setForm] = useState({
@@ -80,7 +82,7 @@ export default function CreateVenueScreen() {
         </View>
       </ResponsiveContainer>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}>
         <ResponsiveContainer>
           <View style={styles.form}>
             <Input label="Venue Name" value={form.name} onChangeText={(value) => setForm((current) => ({ ...current, name: value }))} />
@@ -127,7 +129,7 @@ export default function CreateVenueScreen() {
         </ResponsiveContainer>
       </ScrollView>
 
-      <View style={styles.footerWrapper}>
+      <View style={[styles.footerWrapper, { paddingBottom: footerPaddingBottom }]}>
         <ResponsiveContainer>
           <TouchableOpacity style={styles.submitBtn} onPress={() => void handleSubmit()}>
             <Text style={styles.submitText}>{isSaving ? 'Saving...' : 'Create Venue'}</Text>
@@ -252,7 +254,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: Colors.bg,
-    paddingBottom: 16,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },

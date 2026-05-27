@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Colors } from '../../../constants/colors';
 import { createOrganizerEvent, getOrganizerVenues } from '../../../services/organizerApi';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
+import { useOrganizerFormFooterInsets } from '../../../hooks/useOrganizerTabBarInsets';
 
 const CATEGORIES = [
   'Concert',
@@ -23,6 +24,7 @@ const CATEGORIES = [
 
 export default function CreateEventScreen() {
   const insets = useSafeAreaInsets();
+  const { footerPaddingBottom, scrollPaddingBottom } = useOrganizerFormFooterInsets();
   const router = useRouter();
   const [venues, setVenues] = useState<Array<{ _id: string; name: string; city: string; address: string }>>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -118,7 +120,7 @@ export default function CreateEventScreen() {
         </View>
       </ResponsiveContainer>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}>
         <ResponsiveContainer>
           <View style={styles.form}>
             <Input label="Event Title" value={form.title} onChangeText={(value) => setForm((current) => ({ ...current, title: value }))} />
@@ -195,7 +197,7 @@ export default function CreateEventScreen() {
         </ResponsiveContainer>
       </ScrollView>
 
-      <View style={styles.footerWrapper}>
+      <View style={[styles.footerWrapper, { paddingBottom: footerPaddingBottom }]}>
         <ResponsiveContainer>
           <TouchableOpacity style={styles.submitBtn} onPress={() => void handleSubmit()}>
             <Text style={styles.submitText}>{isSaving ? 'Saving...' : form.status === 'draft' ? 'Save Draft' : 'Publish Event'}</Text>
@@ -367,7 +369,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: Colors.bg,
-    paddingBottom: 16,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
   },

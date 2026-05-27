@@ -13,6 +13,9 @@ export const Colors = {
   error:        '#FF3B30',
   border:       '#1E2A45',
   shadow:       'rgba(0, 0, 0, 0.4)',
+  adminNavBg:   '#0D1B2E',
+  adminAccent:  '#1E3A5F',
+  adminBadge:   '#2563EB',
 };
 
 export const Spacing = {

@@ -10,6 +10,7 @@ import { Colors } from '../../../constants/colors';
 import { useAuth } from '../../../constants/authStore';
 import { AuthButton } from '../../../components/auth/AuthButton';
 import { useResponsive } from '../../../hooks/useResponsive';
+import { useOrganizerTabBarInsets } from '../../../hooks/useOrganizerTabBarInsets';
 import { ResponsiveContainer } from '../../../components/ResponsiveContainer';
 import {
   getOrganizerAccount,
@@ -38,6 +39,7 @@ const SettingsItem = ({ icon, label, value, color = 'white', onPress }: any) => 
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const { scrollPaddingBottom } = useOrganizerTabBarInsets();
   const router = useRouter();
   const { user, logout } = useAuth();
   const { width: SCREEN_WIDTH } = useWindowDimensions();
@@ -183,7 +185,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 20 }]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: scrollPaddingBottom }}>
         <ResponsiveContainer>
           {/* Profile Header */}
           <View style={styles.header}>

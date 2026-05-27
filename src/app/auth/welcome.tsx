@@ -1,7 +1,6 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, Dimensions } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, ImageBackground, TouchableOpacity, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Video, ResizeMode } from 'expo-av';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -15,14 +14,12 @@ export default function WelcomeScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Background Video/Image */}
-      <Video
-        source={{ uri: 'https://assets.mixkit.co/videos/preview/mixkit-fireworks-in-the-sky-at-night-176-large.mp4' }} // Elegant celebration video
+      <ImageBackground
+        source={{
+          uri: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1200&q=80',
+        }}
         style={StyleSheet.absoluteFill}
-        resizeMode={ResizeMode.COVER}
-        shouldPlay
-        isLooping
-        isMuted
+        resizeMode="cover"
       />
       
       <LinearGradient
@@ -67,6 +64,9 @@ export default function WelcomeScreen() {
               <Text style={styles.linkText}>Terms of Service</Text> and{' '}
               <Text style={styles.linkText}>Privacy Policy</Text>
             </Text>
+            <TouchableOpacity onPress={() => router.push('/admin/sign-in' as any)}>
+              <Text style={styles.adminLink}>Platform Admin</Text>
+            </TouchableOpacity>
           </Animated.View>
         </View>
       </View>
@@ -193,5 +193,11 @@ const styles = StyleSheet.create({
   },
   linkText: {
     color: Colors.accent,
+  },
+  adminLink: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 12,
   },
 });
